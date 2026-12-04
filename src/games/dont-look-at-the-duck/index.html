@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>DON'T LOOK AT THE DUCK</title>
+    <meta name="description" content="A first-person 3D psychological horror investigation set in an abandoned playground at night." />
+    <meta property="og:title" content="DON'T LOOK AT THE DUCK" />
+    <meta property="og:description" content="A first-person 3D psychological horror investigation set in an abandoned playground at night." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="./assets/index-DJsxBQXe.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DlYLLuHx.css">
+  </head>
+  <body class="bg-[#0A0C0E] text-[#E2E2E5] overflow-hidden select-none">
+    <div id="root"></div>
+    <script>
+      window._novaToken = '';
+      window.addEventListener('message', (e) => {
+        if (e.data && e.data.channel === 'nova:game-bridge') {
+          if (e.data.type === 'NOVA_INIT') {
+            window._novaToken = e.data.sessionToken || '';
+            try {
+              window.parent.postMessage({
+                channel: 'nova:game-bridge',
+                version: '1.0.0',
+                type: 'GAME_READY',
+                gameId: 'dont-look-at-the-duck',
+                sessionToken: window._novaToken,
+                timestamp: Date.now(),
+                payload: {}
+              }, '*');
+            } catch (err) {}
+          }
+        }
+      });
+      setTimeout(() => {
+        try {
+          window.parent.postMessage({
+            channel: 'nova:game-bridge',
+            version: '1.0.0',
+            type: 'GAME_READY',
+            gameId: 'dont-look-at-the-duck',
+            sessionToken: window._novaToken || '',
+            timestamp: Date.now(),
+            payload: {}
+          }, '*');
+        } catch (err) {}
+      }, 500);
+    </script>
+  </body>
+</html>

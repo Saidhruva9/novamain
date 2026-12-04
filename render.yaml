@@ -1,0 +1,36 @@
+# Render Static Site Deployment Blueprint for NOVA
+# https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: nova-gaming-portal
+    env: static
+    plan: free
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    pullRequestPreviewsEnabled: true
+
+    # SPA Routing rewrite rule
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+    # Security & performance headers
+    headers:
+      - path: /games/*
+        name: X-Frame-Options
+        value: SAMEORIGIN
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+
+    # Environment variables (configure in Render Dashboard)
+    envVars:
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false

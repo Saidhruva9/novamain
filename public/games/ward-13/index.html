@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ST. DYMPHNA HOSPITAL · WARD 13 / THE NIGHT SHIFT</title>
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- Native ES Module Import Map -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "./libs/three.module.js",
+            "three/addons/": "./libs/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <!-- 3D Canvas Container -->
+    <div id="game-container"></div>
+
+    <!-- Visual Overlays -->
+    <div class="crt-overlay"></div>
+    <div class="vignette-overlay"></div>
+
+    <!-- In-Game HUD -->
+    <div id="hud">
+        <!-- Reticle / Crosshair -->
+        <div id="crosshair"></div>
+
+        <!-- Dynamic Context Prompt -->
+        <div id="interaction-prompt" class="hidden"></div>
+
+        <!-- Top Status Bar (Faithful to St. Dymphna Hospital style) -->
+        <div id="top-hud">
+            <div id="hospital-hud">
+                <div class="hospital-sub">ST. DYMPHNA HOSPITAL &middot; CLOSED 10 YEARS</div>
+                <div class="hospital-title">
+                    <span class="ward-bold">WARD 13</span>
+                    <span class="shift-sub">/ THE NIGHT SHIFT</span>
+                </div>
+                <div id="current-objective" class="hospital-objective">Collect the clipboard in reception, on the left.</div>
+                <div id="inspection-counter" class="hospital-counter">INSPECTION 0 / 5</div>
+            </div>
+
+            <div id="status-container">
+                <div class="battery-meter">
+                    <span class="hud-label">FLASHLIGHT [F]</span>
+                    <div class="battery-bar">
+                        <div id="battery-fill"></div>
+                    </div>
+                </div>
+                <div class="journal-hint">[J] DOSSIER ARCHIVE</div>
+            </div>
+        </div>
+
+        <!-- Bottom Narrative Monologue Subtitle (Matching reference screenshot) -->
+        <div id="monologue-container">
+            <div id="monologue-text">&ldquo;Complete the night inspection. Check every room. Do not enter Room 13.&rdquo;</div>
+        </div>
+
+        <!-- Notification Banner -->
+        <div id="game-notification" class="hidden"></div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="modal">
+        <div class="loading-box">
+            <div class="hospital-sub" style="margin-bottom: 8px;">ST. DYMPHNA HOSPITAL &middot; CLOSED 10 YEARS</div>
+            <h1 class="menu-title">WARD 13</h1>
+            <p class="menu-subtitle">THE NIGHT SHIFT</p>
+            <div class="loading-bar-container">
+                <div id="loading-progress-bar"></div>
+            </div>
+            <div id="loading-text">Preparing hospital ward architecture...</div>
+        </div>
+    </div>
+
+    <!-- Start / Briefing Screen -->
+    <div id="start-screen" class="modal hidden">
+        <div class="menu-card">
+            <div class="hospital-sub" style="color: #e87a6c; margin-bottom: 6px;">ST. DYMPHNA PSYCHIATRIC HOSPITAL</div>
+            <h1 class="menu-title">WARD 13 / THE NIGHT SHIFT</h1>
+            <p class="menu-subtitle">
+                Facility Status: Closed 10 Years &middot; Emergency Lockdown Active
+            </p>
+
+            <div class="controls-guide">
+                <strong>INSPECTION PROTOCOL:</strong><br>
+                Complete the night inspection. Check every room.<br>
+                Under no circumstances should you enter Room 13.<br><br>
+                <strong>CONTROLS:</strong><br>
+                &bull; <strong>W, A, S, D</strong> - Walk<br>
+                &bull; <strong>SHIFT</strong> - Sprint<br>
+                &bull; <strong>MOUSE / ARROWS</strong> - Look Around<br>
+                &bull; <strong>E</strong> - Interact / Inspect Item<br>
+                &bull; <strong>F</strong> - Toggle Flashlight<br>
+                &bull; <strong>J / TAB</strong> - Inspection Dossiers<br>
+                &bull; <strong>ESC</strong> - Pause / Settings
+            </div>
+
+            <button id="start-btn" class="btn-primary">BEGIN NIGHT SHIFT</button>
+        </div>
+    </div>
+
+    <!-- Document / Clipboard Inspection Modal -->
+    <div id="document-modal" class="modal hidden">
+        <div class="doc-card">
+            <div class="doc-stamp">CONFIDENTIAL</div>
+            <div class="doc-header">
+                <h2 id="doc-modal-title">REPORT TITLE</h2>
+                <div class="doc-metadata">
+                    <span id="doc-modal-author">Dr. A. Vance</span>
+                    <span id="doc-modal-date">1984-11-23</span>
+                </div>
+            </div>
+            <div id="doc-modal-body" class="doc-body">
+                Document contents...
+            </div>
+            <div style="text-align: right;">
+                <button id="close-doc-btn" class="btn-secondary">CLOSE REPORT [ESC]</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CCTV Surveillance Terminal Modal -->
+    <div id="cctv-modal" class="modal hidden">
+        <div class="cctv-card">
+            <div class="cctv-header">
+                <h2>SECURITY SURVEILLANCE TERMINAL // C-84</h2>
+                <span style="font-size: 12px; color: #55aa77;">FEED: ACTIVE</span>
+            </div>
+
+            <canvas id="cctv-canvas"></canvas>
+
+            <div class="cctv-controls">
+                <div class="cctv-cam-buttons">
+                    <button class="btn-cam cctv-cam-btn" data-cam="1">CAM 01: CORRIDOR</button>
+                    <button class="btn-cam cctv-cam-btn" data-cam="2">CAM 02: ROOM 13</button>
+                    <button class="btn-cam cctv-cam-btn" data-cam="3">CAM 03: MIRROR</button>
+                </div>
+                <button id="close-cctv-btn" class="btn-secondary">EXIT TERMINAL [ESC]</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Medical Journal Modal -->
+    <div id="journal-modal" class="modal hidden">
+        <div class="journal-card">
+            <div class="doc-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>INSPECTION DOSSIER ARCHIVE</h2>
+                <button id="close-journal-btn" class="btn-secondary">CLOSE ARCHIVE [ESC]</button>
+            </div>
+            <div class="journal-layout">
+                <div class="journal-sidebar">
+                    <div class="hud-label" style="margin-bottom: 10px;">INSPECTION LOGS</div>
+                    <ul id="journal-list"></ul>
+                </div>
+                <div id="journal-view" class="journal-viewer">
+                    <p class="empty-hint">Select a dossier from the sidebar to inspect.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pause Menu Modal -->
+    <div id="pause-modal" class="modal hidden">
+        <div class="menu-card">
+            <h2 class="menu-title" style="font-size: 22px;">INSPECTION PAUSED</h2>
+            
+            <div class="setting-row">
+                <label for="sensitivity-slider">Look Sensitivity:</label>
+                <input type="range" id="sensitivity-slider" min="0.5" max="3.0" step="0.1" value="1.0">
+            </div>
+
+            <div class="setting-row">
+                <label for="volume-slider">Master Audio Volume:</label>
+                <input type="range" id="volume-slider" min="0.0" max="1.0" step="0.05" value="0.8">
+            </div>
+
+            <div style="margin-top: 30px; display: flex; justify-content: center; gap: 15px;">
+                <button id="resume-btn" class="btn-primary">RESUME</button>
+                <button class="btn-secondary btn-restart">RESTART</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory / Escape Modal -->
+    <div id="victory-modal" class="modal hidden">
+        <div class="victory-card">
+            <h1 class="victory-title">CONTAINMENT ESCAPED</h1>
+            <p class="menu-subtitle">YOU BREACHED ROOM 13 AND PASSED THROUGH THE MIRROR</p>
+
+            <div class="victory-stats">
+                <div>TIME ELAPSED: <span id="victory-time">0m 00s</span></div>
+                <div>INSPECTION LOGS FOUND: <span id="victory-docs">4/4</span></div>
+                <div>INSPECTION RATING: <span id="victory-rank">CHIEF INSPECTOR (S RANK)</span></div>
+                <div style="margin-top: 15px; font-size: 13px; color: #a4cca8; line-height: 1.5;">
+                    &ldquo;You broke the rule and entered Room 13. Behind the cracked glass, the mirrored door opened into freedom.&rdquo;
+                </div>
+            </div>
+
+            <button class="btn-primary btn-restart">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <!-- Game Entry Script -->
+    <script type="module" src="js/game.js"></script>
+</body>
+</html>

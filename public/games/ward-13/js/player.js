@@ -1,0 +1,422 @@
+import * as THREE from 'three';
+import { PointerLockControls } from 'three/addons/PointerLockControls.js';
+
+export class PlayerController {
+    constructor(camera, domElement, audio) {
+        this.camera = camera;
+        this.domElement = domElement;
+        this.audio = audio;
+
+        this.controls = new PointerLockControls(camera, domElement);
+
+        // Movement state
+        this.moveForward = false;
+        this.moveBackward = false;
+        this.moveLeft = false;
+        this.moveRight = false;
+        this.turnLeft = false;
+        this.turnRight = false;
+        this.turnUp = false;
+        this.turnDown = false;
+        this.isSprinting = false;
+
+        // Drag look state (for when pointer lock is not active)
+        this.isMouseDown = false;
+        this.prevMouseX = 0;
+        this.prevMouseY = 0;
+
+        this.velocity = new THREE.Vector3();
+        this.direction = new THREE.Vector3();
+
+        // Speeds
+        this.walkSpeed = 3.6;
+        this.sprintSpeed = 6.2;
+        this.baseEyeHeight = 1.75;
+
+        // Head bob
+        this.bobTimer = 0;
+        this.bobAmount = 0.045;
+        this.stepDistance = 0;
+        this.nextStepThreshold = 1.8;
+
+        // Flashlight
+        this.flashlightOn = true;
+        this.flashlightBattery = 100;
+        this.flashlightLight = null;
+        this.flashlightTarget = null;
+        this.flashlightFlickerTimer = 0;
+        this.isFlickering = false;
+
+        // Interactive raycaster
+        this.raycaster = new THREE.Raycaster();
+        this.centerPoint = new THREE.Vector2(0, 0);
+        this.hoveredObject = null;
+        this.hoveredPrompt = '';
+
+        // Barriers state (can be unlocked during game)
+        this.door13Unlocked = false;
+        this.mirrorUnlocked = false;
+        this.exitUnlocked = false;
+
+        this.setupFlashlight();
+        this.setupEventListeners();
+    }
+
+    setupFlashlight() {
+        // Bright, cinematic spotlight cone matching reference visual
+        this.flashlightLight = new THREE.SpotLight(0xfffaee, 5.0, 32, Math.PI / 4.8, 0.55, 1.2);
+        this.flashlightLight.position.set(0.15, -0.1, 0.05);
+
+        this.flashlightTarget = new THREE.Object3D();
+        this.flashlightTarget.position.set(0, 0, -6);
+
+        this.camera.add(this.flashlightLight);
+        this.camera.add(this.flashlightTarget);
+        this.flashlightLight.target = this.flashlightTarget;
+
+        // Player immediate forward fill light (ensures clean view of items in front)
+        this.glowLight = new THREE.PointLight(0xf2f8f0, 0.9, 7.5, 1.5);
+        this.camera.add(this.glowLight);
+    }
+
+    toggleFlashlight() {
+        this.flashlightOn = !this.flashlightOn;
+        this.flashlightLight.visible = this.flashlightOn;
+        this.glowLight.visible = this.flashlightOn;
+        if (this.audio) this.audio.playFlashlightClick(this.flashlightOn);
+    }
+
+    triggerFlicker(durationSec = 2.0) {
+        this.isFlickering = true;
+        this.flashlightFlickerTimer = durationSec;
+    }
+
+    setupEventListeners() {
+        const onKeyDown = (event) => {
+            switch (event.code) {
+                case 'KeyW':
+                    this.moveForward = true;
+                    break;
+                case 'KeyA':
+                    this.moveLeft = true;
+                    break;
+                case 'KeyS':
+                    this.moveBackward = true;
+                    break;
+                case 'KeyD':
+                    this.moveRight = true;
+                    break;
+                case 'ArrowLeft':
+                    this.turnLeft = true;
+                    break;
+                case 'ArrowRight':
+                    this.turnRight = true;
+                    break;
+                case 'ArrowUp':
+                    this.turnUp = true;
+                    break;
+                case 'ArrowDown':
+                    this.turnDown = true;
+                    break;
+                case 'ShiftLeft':
+                case 'ShiftRight':
+                    this.isSprinting = true;
+                    break;
+                case 'KeyF':
+                    this.toggleFlashlight();
+                    break;
+            }
+        };
+
+        const onKeyUp = (event) => {
+            switch (event.code) {
+                case 'KeyW':
+                    this.moveForward = false;
+                    break;
+                case 'KeyA':
+                    this.moveLeft = false;
+                    break;
+                case 'KeyS':
+                    this.moveBackward = false;
+                    break;
+                case 'KeyD':
+                    this.moveRight = false;
+                    break;
+                case 'ArrowLeft':
+                    this.turnLeft = false;
+                    break;
+                case 'ArrowRight':
+                    this.turnRight = false;
+                    break;
+                case 'ArrowUp':
+                    this.turnUp = false;
+                    break;
+                case 'ArrowDown':
+                    this.turnDown = false;
+                    break;
+                case 'ShiftLeft':
+                case 'ShiftRight':
+                    this.isSprinting = false;
+                    break;
+            }
+        };
+
+        // Click on canvas to lock
+        this.domElement.addEventListener('mousedown', (e) => {
+            this.isMouseDown = true;
+            this.prevMouseX = e.clientX;
+            this.prevMouseY = e.clientY;
+            if (!this.controls.isLocked) {
+                try {
+                    this.controls.lock();
+                } catch(err) {}
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            this.isMouseDown = false;
+        });
+
+        // Click and drag look support
+        window.addEventListener('mousemove', (e) => {
+            if (!this.controls.isLocked && this.isMouseDown) {
+                const deltaX = e.clientX - this.prevMouseX;
+                const deltaY = e.clientY - this.prevMouseY;
+                this.prevMouseX = e.clientX;
+                this.prevMouseY = e.clientY;
+
+                this.camera.rotation.y -= deltaX * 0.0035;
+                this.camera.rotation.x = Math.max(-Math.PI/2.5, Math.min(Math.PI/2.5, this.camera.rotation.x - deltaY * 0.0035));
+            }
+        });
+
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('keyup', onKeyUp);
+    }
+
+    // ------------------------------------------------------------------------
+    // COLLISION & BOUNDARY SYSTEM
+    // ------------------------------------------------------------------------
+    isPointInBounds(pos) {
+        const x = pos.x;
+        const z = pos.z;
+
+        // 1. Check solid obstacles first
+        const obstacles = [
+            // Reception Desk
+            { minX: -6.2, maxX: -3.8, minZ: -0.6, maxZ: 1.0 },
+            // Rusted Wheelchair in corridor
+            { minX: 0.1, maxX: 1.5, minZ: -16.0, maxZ: -14.2 },
+            // Patient Bed 01
+            { minX: -5.4, maxX: -4.1, minZ: -9.2, maxZ: -6.8 },
+            // Patient Bed 02
+            { minX: 4.1, maxX: 5.4, minZ: -9.2, maxZ: -6.8 },
+            // Patient Bed 03
+            { minX: -5.4, maxX: -4.1, minZ: -17.2, maxZ: -14.8 },
+            // Records Patient Bed
+            { minX: 4.3, maxX: 5.6, minZ: -25.2, maxZ: -22.8 },
+            // Security monitoring console
+            { minX: -6.3, maxX: -3.6, minZ: -32.6, maxZ: -31.4 },
+            // Room 13 desk
+            { minX: -3.4, maxX: -1.7, minZ: -41.3, maxZ: -40.0 },
+            // Room 13 patient bed
+            { minX: 0.6, maxX: 3.0, minZ: -41.2, maxZ: -39.8 },
+            // Room 13 tape recorder trolley
+            { minX: 2.2, maxX: 3.2, minZ: -42.4, maxZ: -41.6 },
+            // Reflected bed in mirror realm
+            { minX: 0.6, maxX: 3.0, minZ: -52.2, maxZ: -50.8 }
+        ];
+
+        // Conditional doors & barriers
+        if (!this.door13Unlocked) {
+            // Door to Room 13 barrier
+            obstacles.push({ minX: -2.2, maxX: 2.2, minZ: -36.4, maxZ: -35.6 });
+        }
+        if (!this.mirrorUnlocked) {
+            // Cracked mirror physical barrier
+            obstacles.push({ minX: -1.8, maxX: 1.8, minZ: -46.3, maxZ: -45.7 });
+        }
+        if (!this.exitUnlocked) {
+            // Exit door in the mirror barrier
+            obstacles.push({ minX: -2.2, maxX: 2.2, minZ: -56.4, maxZ: -55.6 });
+        }
+        // Front entrance sealed exit barrier
+        obstacles.push({ minX: -2.5, maxX: 2.5, minZ: 3.6, maxZ: 5.0 });
+
+        for (const obs of obstacles) {
+            const pad = 0.4; // player collision radius
+            if (x >= obs.minX - pad && x <= obs.maxX + pad &&
+                z >= obs.minZ - pad && z <= obs.maxZ + pad) {
+                return false; // Hit solid obstacle
+            }
+        }
+
+        // 2. Walkable Rooms & Corridors
+        // Zone A: Front Entrance & Reception (Z: [-4.5, 3.5])
+        if (z >= -4.5 && z <= 3.5) {
+            return x >= -6.5 && x <= 6.5;
+        }
+
+        // Zone B: Central Hallway & Wards (Z: [-36.0, -4.5])
+        if (z >= -36.0 && z < -4.5) {
+            // Center corridor is always walkable
+            if (x >= -2.4 && x <= 2.4) return true;
+
+            // Ward B bay (Z: [-11.0, -5.0])
+            if (z >= -11.0 && z <= -5.0 && x >= -6.8 && x <= 6.8) return true;
+
+            // Ward C bay (Z: [-19.0, -13.0])
+            if (z >= -19.0 && z <= -13.0 && x >= -6.8 && x <= 6.8) return true;
+
+            // Records bay (Z: [-27.0, -21.0])
+            if (z >= -27.0 && z <= -21.0 && x >= -6.8 && x <= 6.8) return true;
+
+            // Security bay (Z: [-35.0, -29.0])
+            if (z >= -35.0 && z <= -29.0 && x >= -6.8 && x <= 6.8) return true;
+
+            return false;
+        }
+
+        // Zone C: Room 13 Observation Chamber (Z: [-46.0, -36.0])
+        if (z >= -46.0 && z < -36.0) {
+            return x >= -4.1 && x <= 4.1;
+        }
+
+        // Zone D: Reflected Mirror Realm (Z: [-56.2, -46.0])
+        if (z >= -56.2 && z < -46.0) {
+            return x >= -4.1 && x <= 4.1;
+        }
+
+        return false;
+    }
+
+    update(delta) {
+        // Keyboard turn (Arrow keys)
+        if (this.turnLeft) this.camera.rotation.y += delta * 2.2;
+        if (this.turnRight) this.camera.rotation.y -= delta * 2.2;
+        if (this.turnUp) this.camera.rotation.x = Math.min(Math.PI/2.5, this.camera.rotation.x + delta * 1.5);
+        if (this.turnDown) this.camera.rotation.x = Math.max(-Math.PI/2.5, this.camera.rotation.x - delta * 1.5);
+
+        // Flashlight battery & flicker
+        if (this.flashlightOn && this.flashlightBattery > 0) {
+            this.flashlightBattery = Math.max(0, this.flashlightBattery - delta * 0.05);
+        }
+
+        if (this.isFlickering) {
+            this.flashlightFlickerTimer -= delta;
+            if (this.flashlightFlickerTimer <= 0) {
+                this.isFlickering = false;
+                this.flashlightLight.intensity = 2.8;
+            } else {
+                this.flashlightLight.intensity = Math.random() > 0.4 ? 2.8 : 0.3 + Math.random() * 0.5;
+            }
+        }
+
+        // Movement dampening
+        this.velocity.x -= this.velocity.x * 10.0 * delta;
+        this.velocity.z -= this.velocity.z * 10.0 * delta;
+
+        this.direction.z = Number(this.moveForward) - Number(this.moveBackward);
+        this.direction.x = Number(this.moveRight) - Number(this.moveLeft);
+        this.direction.normalize();
+
+        const currentSpeed = this.isSprinting ? this.sprintSpeed : this.walkSpeed;
+
+        if (this.moveForward || this.moveBackward) {
+            this.velocity.z -= this.direction.z * currentSpeed * 10.0 * delta;
+        }
+        if (this.moveLeft || this.moveRight) {
+            this.velocity.x -= this.direction.x * currentSpeed * 10.0 * delta;
+        }
+
+        // Calculate proposed move along X and Z separately for smooth sliding along walls
+        const forwardVector = new THREE.Vector3();
+        this.camera.getWorldDirection(forwardVector);
+        forwardVector.y = 0;
+        forwardVector.normalize();
+
+        const rightVector = new THREE.Vector3();
+        rightVector.crossVectors(forwardVector, new THREE.Vector3(0, 1, 0)).normalize();
+
+        const moveDelta = new THREE.Vector3();
+        moveDelta.addScaledVector(rightVector, -this.velocity.x * delta);
+        moveDelta.addScaledVector(forwardVector, -this.velocity.z * delta);
+
+        const currentPos = this.camera.position.clone();
+        
+        // Test X motion
+        const testPosX = currentPos.clone().add(new THREE.Vector3(moveDelta.x, 0, 0));
+        if (this.isPointInBounds(testPosX)) {
+            this.camera.position.x = testPosX.x;
+        }
+
+        // Test Z motion
+        const testPosZ = currentPos.clone().add(new THREE.Vector3(0, 0, moveDelta.z));
+        if (this.isPointInBounds(testPosZ)) {
+            this.camera.position.z = testPosZ.z;
+        }
+
+        // Head bobbing & footsteps
+        const speed = Math.sqrt(this.velocity.x * this.velocity.x + this.velocity.z * this.velocity.z);
+        if (speed > 0.2) {
+            const bobFreq = this.isSprinting ? 12 : 8;
+            this.bobTimer += delta * bobFreq;
+            this.camera.position.y = this.baseEyeHeight + Math.sin(this.bobTimer) * this.bobAmount;
+
+            this.stepDistance += delta * speed;
+            if (this.stepDistance >= (this.isSprinting ? 1.4 : 1.9)) {
+                this.stepDistance = 0;
+                if (this.audio) this.audio.playFootstep(this.isSprinting);
+            }
+        } else {
+            this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, this.baseEyeHeight, delta * 6);
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    // RAYCASTING INTERACTION
+    // ------------------------------------------------------------------------
+    checkInteraction(interactiveItems) {
+        // If modal open, do not interact
+        const pauseOpen = !document.getElementById('pause-modal').classList.contains('hidden');
+        const startOpen = !document.getElementById('start-screen').classList.contains('hidden');
+        const docOpen = !document.getElementById('document-modal').classList.contains('hidden');
+        const cctvOpen = !document.getElementById('cctv-modal').classList.contains('hidden');
+        const journalOpen = !document.getElementById('journal-modal').classList.contains('hidden');
+        const victoryOpen = !document.getElementById('victory-modal').classList.contains('hidden');
+
+        if (pauseOpen || startOpen || docOpen || cctvOpen || journalOpen || victoryOpen) {
+            this.hoveredObject = null;
+            this.hoveredPrompt = '';
+            return null;
+        }
+
+        this.raycaster.setFromCamera(this.centerPoint, this.camera);
+        const playerPos = this.camera.position;
+
+        let closest = null;
+        let minDistance = 2.8; // interaction distance in meters
+
+        for (const item of interactiveItems) {
+            if (!item.enabled) continue;
+            const dist = playerPos.distanceTo(item.position);
+            if (dist < minDistance) {
+                // Raycast check or cone check
+                const toItem = item.position.clone().sub(playerPos).normalize();
+                const camDir = new THREE.Vector3();
+                this.camera.getWorldDirection(camDir);
+                const dot = camDir.dot(toItem);
+                
+                // If player is looking roughly towards the item (within ~40 degree cone)
+                if (dot > 0.72) {
+                    minDistance = dist;
+                    closest = item;
+                }
+            }
+        }
+
+        this.hoveredObject = closest;
+        this.hoveredPrompt = closest ? closest.prompt : '';
+        return closest;
+    }
+}

@@ -1,0 +1,17 @@
+export { default as Games } from './Games';
+export { default as Categories } from './Categories';
+export { default as CategoryPage } from './CategoryDetail';
+export { default as Trending } from './Trending';
+export { default as NewGames } from './NewGames';
+export { default as Explore } from './Explore';
+export { default as GameDetail } from './GameDetail';
+export { default as Play } from './Play';
+export { default as Library } from './Library';
+export { default as Leaderboards } from './Leaderboards';
+export { default as Arcade } from './Arcade';
+export { default as IndieHub } from './IndieHub';
+export { default as IndieSubmit } from './IndieSubmit';
+export { default as DeveloperProfile } from './DeveloperProfile';
+export { default as Settings } from './Settings';
+export { default as About } from './About';
+export { default as NotFound } from './NotFound';
