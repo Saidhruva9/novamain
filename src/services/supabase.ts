@@ -103,6 +103,11 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
         if (error) throw error;
         if (!data.user) throw new Error('Sign up failed');
 
+        // Ensure user explicitly signs in after creating their account
+        if (data.session) {
+          await supabase.auth.signOut();
+        }
+
         return {
           id: data.user.id,
           email: data.user.email,

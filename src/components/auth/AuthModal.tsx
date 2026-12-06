@@ -15,6 +15,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const [username, setUsername] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -31,25 +32,32 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const switchTab = (next: 'signin' | 'signup') => {
     setTab(next);
     setError(null);
+    setSuccess(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuccess(null);
     setIsLoading(true);
 
     try {
       if (tab === 'signin') {
         if (!email.trim() || !password) throw new Error('Please enter your email and password.');
         await signInWithEmail(email.trim(), password);
+        onClose();
       } else {
         if (!username.trim() || !email.trim() || !password) {
           throw new Error('Please complete your username, email, and password.');
         }
         if (password.length < 6) throw new Error('Password must be at least 6 characters.');
         await signUpWithEmail(email.trim(), password, username.trim(), 'player');
+        setTab('signin');
+        setPassword('');
+        setUsername('');
+        setShowPassword(false);
+        setSuccess('Account created successfully! Please sign in with your email and password.');
       }
-      onClose();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Could not complete sign in. Please try again.';
       setError(msg);
@@ -102,6 +110,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         </div>
 
         {error && <div className="auth-error-banner">{error}</div>}
+        {success && <div className="auth-success-banner">{success}</div>}
 
         {!isSupabaseConfigured && (
           <div className="text-[11.5px] muted mb-3 px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)]">

@@ -82,10 +82,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const u = api.signUpWithEmail
       ? await api.signUpWithEmail(email, pass, username, role)
       : await api.signIn(username, role);
-    setUser(u);
-    if (u) {
-      localStorage.setItem('nova.user', JSON.stringify(u));
-    }
     return u;
   };
 

@@ -166,7 +166,6 @@ export const localService: DataService = {
       role: 'player', // Public registration is strictly player
       createdAt: new Date().toISOString(),
     };
-    write(K.user, u);
     return u;
   },
 
