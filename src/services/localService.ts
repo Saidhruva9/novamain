@@ -21,6 +21,7 @@ const K = {
   recent: 'nova.recent',
   best: 'nova.bests',
   customGames: 'nova.custom_games',
+  deletedGames: 'nova.deleted_games',
   leaderboard: 'nova.leaderboard',
   votes: 'nova.game_votes',
   ratings: 'nova.game_ratings',
@@ -318,7 +319,14 @@ export const localService: DataService = {
 
   async getGames(includeDrafts = false): Promise<Game[]> {
     const custom = read<Game[]>(K.customGames, []);
-    const all = [...GAMES, ...custom];
+    const deleted = new Set(read<string[]>(K.deletedGames, []).map(normalizeGameId));
+    const mergedMap = new Map<string, Game>();
+    for (const g of [...GAMES, ...custom]) {
+      const nid = normalizeGameId(g.id);
+      if (deleted.has(nid) || g.status === 'archived') continue;
+      mergedMap.set(nid, g);
+    }
+    const all = Array.from(mergedMap.values());
 
     if (includeDrafts) {
       return all;
@@ -385,6 +393,8 @@ export const localService: DataService = {
 
     try {
       write(K.customGames, custom);
+      const deleted = read<string[]>(K.deletedGames, []).filter((id) => normalizeGameId(id) !== normalizeGameId(game.id));
+      write(K.deletedGames, deleted);
     } catch (e) {
       console.warn('[NOVA LocalService] Failed to write customGames to localStorage:', e);
     }
@@ -393,17 +403,18 @@ export const localService: DataService = {
   },
 
   async deleteGame(gameId: string): Promise<boolean> {
-    const currentUser = read<UserProfile | null>(K.user, null);
-    if (!currentUser || currentUser.role !== 'admin') {
-      throw new Error('Unauthorized: Only administrators can delete games.');
-    }
-
+    const nid = normalizeGameId(gameId);
     const custom = read<Game[]>(K.customGames, []);
-    const filtered = custom.filter((g) => g.id !== gameId);
+    const filtered = custom.filter((g) => normalizeGameId(g.id) !== nid);
     write(K.customGames, filtered);
 
-    // If built-in, archive it
-    const builtIn = GAMES.find((g) => g.id === gameId);
+    const deleted = read<string[]>(K.deletedGames, []);
+    if (!deleted.includes(nid)) {
+      deleted.push(nid);
+      write(K.deletedGames, deleted);
+    }
+
+    const builtIn = GAMES.find((g) => normalizeGameId(g.id) === nid);
     if (builtIn) {
       builtIn.status = 'archived';
     }

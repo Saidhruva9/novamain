@@ -464,11 +464,25 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
 
         // Merge DB games, local custom games, and built-in catalog with clean deduplication
         const normalizeId = (id: string) => (id === 'sample' || id === 'cybersurge' ? 'cyber-surge' : id);
+        let localDeletedIds = new Set<string>();
+        try {
+          const rawDel = localStorage.getItem('nova.deleted_games');
+          if (rawDel) {
+            const arr = JSON.parse(rawDel);
+            if (Array.isArray(arr)) localDeletedIds = new Set(arr.map((x) => normalizeId(String(x))));
+          }
+        } catch {}
+        const archivedIds = new Set<string>(localDeletedIds);
+        for (const g of dbGames) {
+          if (g.status === 'archived') archivedIds.add(normalizeId(g.id));
+        }
+
         const seenIds = new Set<string>();
         const merged: Game[] = [];
 
         for (const g of dbGames) {
           const norm = normalizeId(g.id);
+          if (archivedIds.has(norm) || g.status === 'archived') continue;
           // Skip orphaned legacy SQL seed entry without an actual bundle or asset folder
           if (norm === 'neon-surge' && !g.codeBundle && !g.embedUrl) continue;
           if (!seenIds.has(norm)) {
@@ -479,6 +493,7 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
 
         for (const g of localCustomGames) {
           const norm = normalizeId(g.id);
+          if (archivedIds.has(norm) || g.status === 'archived') continue;
           if (!seenIds.has(norm)) {
             seenIds.add(norm);
             merged.push(norm === 'cyber-surge' && g.id !== 'cyber-surge' ? { ...g, id: 'cyber-surge' } : g);
@@ -487,6 +502,7 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
 
         for (const g of GAMES) {
           const norm = normalizeId(g.id);
+          if (archivedIds.has(norm) || g.status === 'archived') continue;
           if (!seenIds.has(norm)) {
             seenIds.add(norm);
             merged.push(norm === 'cyber-surge' && g.id !== 'cyber-surge' ? { ...g, id: 'cyber-surge' } : g);
@@ -498,13 +514,19 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
 
       async getGame(id: string): Promise<Game | null> {
         if (!id) return null;
-        const cleanId = id.trim().toLowerCase();
+        const cleanId = normalizeGameId(id.trim().toLowerCase());
 
-        // 1. Built-in catalog check with alias resolution
-        const builtIn = getGame(cleanId);
-        if (builtIn) return builtIn;
+        try {
+          const rawDel = localStorage.getItem('nova.deleted_games');
+          if (rawDel) {
+            const arr = JSON.parse(rawDel);
+            if (Array.isArray(arr) && arr.map((x) => normalizeGameId(String(x))).includes(cleanId)) {
+              return null;
+            }
+          }
+        } catch {}
 
-        // 2. Cloud DB check
+        // 1. Cloud DB check (respects archived/deleted built-ins and custom games)
         if (supabase) {
           try {
             const { data: d, error } = await supabase
@@ -515,8 +537,9 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
               .maybeSingle();
 
             if (!error && d) {
+              if (d.status === 'archived') return null;
               return {
-                id: d.id,
+                id: normalizeGameId(d.id),
                 title: d.title,
                 desc: d.description || d.desc || '',
                 tags: d.tags || [],
@@ -554,6 +577,10 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
             console.warn('[NOVA Supabase] getGame query failed:', err);
           }
         }
+
+        // 2. Built-in catalog check with alias resolution
+        const builtIn = getGame(cleanId);
+        if (builtIn) return builtIn;
 
         // 3. Fallback to localService custom games
         try {
@@ -636,7 +663,32 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
       },
 
       async deleteGame(gameId: string): Promise<boolean> {
-        if (!supabase) return false;
+        const cleanId = normalizeGameId(gameId);
+        try {
+          if (localService.deleteGame) {
+            await localService.deleteGame(cleanId).catch(() => {});
+          }
+        } catch {}
+
+        if (!supabase) return true;
+
+        const builtIn = getGame(cleanId);
+        if (builtIn) {
+          // Persist archived tombstone in cloud DB so built-in games stay deleted across refreshes/devices
+          const { error } = await supabase.from('games').upsert({
+            id: builtIn.id,
+            title: builtIn.title,
+            entry_point: builtIn.entryPoint,
+            status: 'archived',
+            updated_at: new Date().toISOString(),
+          });
+          if (error) {
+            console.error('[NOVA Supabase] Failed to archive built-in game:', error);
+            throw error;
+          }
+          return true;
+        }
+
         const { error } = await supabase.from('games').delete().eq('id', gameId);
         if (error) {
           console.error('[NOVA Supabase] Failed to delete game:', error);
