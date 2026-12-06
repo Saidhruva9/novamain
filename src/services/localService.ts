@@ -347,26 +347,25 @@ export const localService: DataService = {
   },
 
   async publishGame(gameId: string, publish: boolean): Promise<boolean> {
-    const currentUser = read<UserProfile | null>(K.user, null);
-    if (!currentUser || currentUser.role !== 'admin') {
-      throw new Error('Unauthorized: Only administrators can publish or unpublish games.');
-    }
-
+    const nid = normalizeGameId(gameId);
+    const nextStatus = publish ? 'published' : 'draft';
     const custom = read<Game[]>(K.customGames, []);
-    const idx = custom.findIndex((g) => g.id === gameId);
+    const idx = custom.findIndex((g) => normalizeGameId(g.id) === nid);
 
     if (idx !== -1) {
-      custom[idx].status = publish ? 'published' : 'draft';
+      custom[idx].status = nextStatus;
       write(K.customGames, custom);
-      realtime.emitGameUpdate({ gameId, status: publish ? 'published' : 'draft' });
+      realtime.emitGameUpdate({ gameId, status: nextStatus });
       return true;
     }
 
-    // Check built-in games
-    const builtIn = GAMES.find((g) => g.id === gameId);
+    // Check built-in games: persist status override in customGames so it survives refresh
+    const builtIn = GAMES.find((g) => normalizeGameId(g.id) === nid);
     if (builtIn) {
-      builtIn.status = publish ? 'published' : 'draft';
-      realtime.emitGameUpdate({ gameId, status: publish ? 'published' : 'draft' });
+      builtIn.status = nextStatus;
+      custom.push({ ...builtIn, status: nextStatus });
+      write(K.customGames, custom);
+      realtime.emitGameUpdate({ gameId, status: nextStatus });
       return true;
     }
 

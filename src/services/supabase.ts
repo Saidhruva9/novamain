@@ -594,10 +594,51 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
       },
 
       async publishGame(gameId: string, publish: boolean): Promise<boolean> {
-        if (!supabase) return false;
+        const cleanId = normalizeGameId(gameId);
+        const nextStatus = publish ? 'published' : 'draft';
+
+        try {
+          if (localService.publishGame) {
+            await localService.publishGame(cleanId, publish).catch(() => {});
+          }
+        } catch {}
+
+        if (!supabase) return true;
+
+        const builtIn = getGame(cleanId);
+        if (builtIn) {
+          // Upsert full built-in record so publish/draft status persists in Supabase even if not previously in DB
+          const { error } = await supabase.from('games').upsert({
+            id: builtIn.id,
+            title: builtIn.title,
+            description: builtIn.desc,
+            tags: builtIn.tags,
+            categories: builtIn.categories,
+            game_type: builtIn.gameType,
+            engine: builtIn.engine,
+            entry_point: builtIn.entryPoint,
+            version: builtIn.version,
+            supported_controls: builtIn.supportedControls,
+            orientation: builtIn.orientation,
+            emoji: builtIn.emoji,
+            bg_gradient: builtIn.bg,
+            playable: builtIn.playable ?? true,
+            is_new: builtIn.isNew ?? false,
+            trending: builtIn.trending ?? false,
+            is_indie: builtIn.isIndie ?? false,
+            status: nextStatus,
+            updated_at: new Date().toISOString(),
+          });
+          if (error) {
+            console.error('[NOVA Supabase] Failed to publish/unpublish built-in game:', error);
+            throw error;
+          }
+          return true;
+        }
+
         const { error } = await supabase
           .from('games')
-          .update({ status: publish ? 'published' : 'draft', updated_at: new Date().toISOString() })
+          .update({ status: nextStatus, updated_at: new Date().toISOString() })
           .eq('id', gameId);
 
         if (error) {
