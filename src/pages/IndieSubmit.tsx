@@ -17,7 +17,7 @@ import CoverArtPicker from '../components/CoverArtPicker';
 type UploadMode = 'zip' | 'html' | 'embed_url' | 'code';
 
 export default function IndieSubmit() {
-  const { user, openAuthModal } = useApp();
+  const { user } = useApp();
   const nav = useNavigate();
 
   // Multi-section steps

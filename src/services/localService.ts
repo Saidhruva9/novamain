@@ -153,23 +153,6 @@ export const localService: DataService = {
     return u;
   },
 
-  async signUpWithEmail(
-    email: string,
-    _password: string,
-    username: string,
-    _role: UserRole = 'player'
-  ): Promise<UserProfile> {
-    const u: UserProfile = {
-      id: 'usr-' + Date.now(),
-      email,
-      username,
-      displayName: username,
-      role: 'player', // Public registration is strictly player
-      createdAt: new Date().toISOString(),
-    };
-    return u;
-  },
-
   async signOut(): Promise<void> {
     localStorage.removeItem(K.user);
   },

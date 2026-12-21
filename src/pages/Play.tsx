@@ -54,7 +54,7 @@ export default function Play() {
   const nav = useNavigate();
   const [loading, setLoading] = useState<boolean>(() => !getGame(id));
   const [game, setGame] = useState<Game | null>(() => getGame(id) || null);
-  const { user, openAuthModal, favs, toggleFav } = useApp();
+  const { user, favs, toggleFav } = useApp();
   const containerRef = useRef<HTMLDivElement>(null);
   const recordedPlayRef = useRef<string | null>(null);
 

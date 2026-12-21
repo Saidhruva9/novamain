@@ -42,7 +42,6 @@ export interface DataService {
   getUser(): Promise<UserProfile | null>;
   signIn(name: string, role?: UserRole): Promise<UserProfile>;
   signInWithEmail?(email: string, password: string): Promise<UserProfile>;
-  signUpWithEmail?(email: string, password: string, username: string, role?: UserRole): Promise<UserProfile>;
   signOut(): Promise<void>;
 
   getFavourites(): Promise<string[]>;

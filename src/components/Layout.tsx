@@ -76,7 +76,7 @@ const communityItems: [string, string, keyof typeof icons][] = [
 ];
 
 export default function Layout() {
-  const { theme, setTheme, user, isAdmin, openAuthModal, signOut } = useApp();
+  const { theme, setTheme, guestId, isAdmin } = useApp();
   const nav = useNavigate();
   const loc = useLocation();
   const [q, setQ] = useState('');
@@ -128,30 +128,32 @@ export default function Layout() {
         </button>
 
         {/* NOVA Cosmic Brand Logo */}
-        <Link to="/" className="brand-logo" title="NOVA Gaming Portal">
-          <svg viewBox="0 0 40 40" width="32" height="32" className="logo-svg">
-            <defs>
-              <linearGradient id="nova-grad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#c084fc" />
-                <stop offset="50%" stopColor="#9333ea" />
-                <stop offset="100%" stopColor="#4f46e5" />
-              </linearGradient>
-            </defs>
-            <circle cx="20" cy="20" r="12" fill="url(#nova-grad)" />
-            <ellipse
-              cx="20"
-              cy="20"
-              rx="18"
-              ry="5.5"
-              fill="none"
-              stroke="#e9d5ff"
-              strokeWidth="2.2"
-              transform="rotate(-28 20 20)"
-            />
-            <circle cx="20" cy="20" r="4" fill="#ffffff" opacity="0.6" />
-          </svg>
-          <span className="brand-name">NOVA</span>
-        </Link>
+        <div className="brand-slot">
+          <Link to="/" className="brand-logo" title="NOVA Gaming Portal">
+            <svg viewBox="0 0 40 40" width="32" height="32" className="logo-svg">
+              <defs>
+                <linearGradient id="nova-grad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#c084fc" />
+                  <stop offset="50%" stopColor="#9333ea" />
+                  <stop offset="100%" stopColor="#4f46e5" />
+                </linearGradient>
+              </defs>
+              <circle cx="20" cy="20" r="12" fill="url(#nova-grad)" />
+              <ellipse
+                cx="20"
+                cy="20"
+                rx="18"
+                ry="5.5"
+                fill="none"
+                stroke="#e9d5ff"
+                strokeWidth="2.2"
+                transform="rotate(-28 20 20)"
+              />
+              <circle cx="20" cy="20" r="4" fill="#ffffff" opacity="0.6" />
+            </svg>
+            <span className="brand-name">NOVA</span>
+          </Link>
+        </div>
 
         {/* Desktop Global Search Bar */}
         <form
@@ -259,47 +261,16 @@ export default function Layout() {
             {theme === 'dark' ? icons.moon : icons.sun}
           </button>
 
-          {/* User Profile & Log Out */}
-          {user ? (
-            <div className="flex items-center gap-2">
-              <Link
-                to={isAdmin ? '/admin' : '/settings'}
-                className="user-profile-badge"
-                title={`Signed in as ${user.displayName}`}
-              >
-                <span className={`user-avatar-circle ${isAdmin ? 'avatar-admin' : ''}`}>
-                  {user.displayName.charAt(0).toUpperCase()}
-                </span>
-                <div className="user-profile-text">
-                  <span className="user-name-label">{user.displayName}</span>
-                  {isAdmin && (
-                    <span className="user-role-pill role-admin">Admin</span>
-                  )}
-                </div>
-              </Link>
-              <button
-                type="button"
-                className="btn ghost sm logout-btn"
-                onClick={() => {
-                  sound.playClick();
-                  void signOut();
-                }}
-                title="Log out of your account"
-                aria-label="Log out"
-              >
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-                <span className="logout-btn-label">Log out</span>
-              </button>
-            </div>
-          ) : (
-            <button className="btn primary sm sign-in-btn" onClick={openAuthModal}>
-              Sign in
-            </button>
-          )}
+          {/* Anonymous Temporary Guest Identity */}
+          <div
+            className="guest-identity-badge"
+            title="Your temporary anonymous Guest ID for this session. Deleted automatically when you leave or expire."
+            aria-label={`Guest ID ${guestId}`}
+          >
+            <span className="guest-dot" aria-hidden="true" />
+            <span className="guest-label">GUEST ·</span>
+            <span className="guest-id-code">{guestId}</span>
+          </div>
         </div>
       </header>
 

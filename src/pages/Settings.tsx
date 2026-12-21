@@ -5,7 +5,7 @@ import { PlatformIcons } from '../components/Icons';
 import { sound } from '../lib/sound';
 
 export default function Settings() {
-  const { theme, setTheme } = useApp();
+  const { theme, setTheme, brightness, setBrightness } = useApp();
   const [clearedNotice, setClearedNotice] = useState(false);
 
   // Player gameplay preferences persisted in localStorage & audio engine
@@ -148,6 +148,59 @@ export default function Settings() {
               </div>
             </button>
           </div>
+
+          <div className="brightness-control">
+            <div className="brightness-header">
+              <div>
+                <span className="brightness-label">Screen Brightness</span>
+                <span className="muted text-xs block">Adjust display brightness for dark or bright rooms.</span>
+              </div>
+              <div className="brightness-meta">
+                <span className="brightness-value">{brightness}%</span>
+                {brightness !== 100 && (
+                  <button
+                    type="button"
+                    className="brightness-reset-btn"
+                    onClick={() => setBrightness(100)}
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="brightness-bar-row">
+              <button
+                type="button"
+                className="brightness-step-btn"
+                onClick={() => setBrightness(brightness - 5)}
+                disabled={brightness <= 50}
+                aria-label="Decrease brightness"
+                title="Decrease brightness"
+              >
+                −
+              </button>
+              <input
+                type="range"
+                className="brightness-slider"
+                min={50}
+                max={130}
+                step={1}
+                value={brightness}
+                onChange={(e) => setBrightness(Number(e.target.value))}
+                aria-label="Brightness level"
+              />
+              <button
+                type="button"
+                className="brightness-step-btn"
+                onClick={() => setBrightness(brightness + 5)}
+                disabled={brightness >= 130}
+                aria-label="Increase brightness"
+                title="Increase brightness"
+              >
+                +
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Player Gameplay Preferences */}
@@ -264,6 +317,13 @@ export default function Settings() {
               Local gameplay cache has been successfully reset!
             </div>
           )}
+
+          <div className="privacy-notice-card">
+            <strong>Temporary Guest Privacy Notice</strong>
+            <p className="mt-1">
+              NOVA does not require player registration or personal accounts. When you visit, you receive a temporary anonymous Guest ID. Your session and leaderboard scores exist only while your session is active and are deleted when the session ends or expires (after 30 minutes of inactivity or 12 hours). Note that hosting and infrastructure providers may independently log standard technical metadata.
+            </p>
+          </div>
         </div>
 
       </div>

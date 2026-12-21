@@ -57,6 +57,28 @@ class NovaRealtimeBus {
           )
           .on(
             'postgres_changes',
+            { event: '*', schema: 'public', table: 'temporary_scores' },
+            (payload) => {
+              const row: any = payload.new && Object.keys(payload.new).length > 0 ? payload.new : payload.old || {};
+              const normalized = {
+                ...row,
+                gameId: row.game_id || row.gameId,
+                userId: row.guest_session_id || row.user_id || row.userId,
+                score: Number(row.score || 0),
+                createdAt: row.updated_at || row.created_at || row.createdAt,
+              };
+              this.scoreListeners.forEach((cb) => cb(normalized));
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: 'DELETE', schema: 'public', table: 'guest_sessions' },
+            (payload) => {
+              this.scoreListeners.forEach((cb) => cb({ deletedSession: payload.old }));
+            }
+          )
+          .on(
+            'postgres_changes',
             { event: '*', schema: 'public', table: 'games' },
             (payload) => {
               this.gameListeners.forEach((cb) => cb(payload.new || payload.old));

@@ -5,8 +5,23 @@ import { IndieSubmission, DeveloperProfile, IndieSubmissionStatus } from '../../
 import { PromotionCampaign, AdPlacement } from '../../types/ads';
 import { api } from '../../services';
 import AdminPreviewModal from './AdminPreviewModal';
+import {
+  AdminAuditPanel,
+  LiveLeaderboardPanel,
+  LivePlayersPanel,
+  PlatformSettingsPanel,
+} from './AdminLivePanels';
 
-type AdminTab = 'games' | 'submissions' | 'developers' | 'promotions' | 'analytics';
+type AdminTab =
+  | 'games'
+  | 'live_players'
+  | 'live_leaderboard'
+  | 'submissions'
+  | 'developers'
+  | 'promotions'
+  | 'analytics'
+  | 'settings'
+  | 'audit';
 
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<AdminTab>('games');
@@ -380,6 +395,38 @@ export default function AdminDashboard() {
           onClick={() => setActiveTab('analytics')}
         >
           <span>📊 Platform KPIs</span>
+        </button>
+
+        <button
+          type="button"
+          className={`admin-tab-item ${activeTab === 'live_players' ? 'active' : ''}`}
+          onClick={() => setActiveTab('live_players')}
+        >
+          <span>🟢 Live Players</span>
+        </button>
+
+        <button
+          type="button"
+          className={`admin-tab-item ${activeTab === 'live_leaderboard' ? 'active' : ''}`}
+          onClick={() => setActiveTab('live_leaderboard')}
+        >
+          <span>🏆 Live Leaderboard</span>
+        </button>
+
+        <button
+          type="button"
+          className={`admin-tab-item ${activeTab === 'settings' ? 'active' : ''}`}
+          onClick={() => setActiveTab('settings')}
+        >
+          <span>⚙️ Session Settings</span>
+        </button>
+
+        <button
+          type="button"
+          className={`admin-tab-item ${activeTab === 'audit' ? 'active' : ''}`}
+          onClick={() => setActiveTab('audit')}
+        >
+          <span>🛡️ Security Audit</span>
         </button>
       </div>
 
@@ -979,6 +1026,11 @@ export default function AdminDashboard() {
           </div>
         </>
       )}
+
+      {activeTab === 'live_players' && <LivePlayersPanel games={games} />}
+      {activeTab === 'live_leaderboard' && <LiveLeaderboardPanel games={games} />}
+      {activeTab === 'settings' && <PlatformSettingsPanel />}
+      {activeTab === 'audit' && <AdminAuditPanel />}
 
       {/* =========================================================================
           TAB 5: PLATFORM KPIS & HEALTH

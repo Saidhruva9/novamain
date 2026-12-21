@@ -41,15 +41,14 @@ export default function AdminRoute({ children }: { children?: React.ReactNode })
           </span>
           <h2>403 – Administrator Access Only</h2>
           <p className="muted">
-            Your current account (<strong>{user.displayName}</strong>) has the <strong>Player</strong> role.
-            Only verified administrators have permission to upload new game bundles, edit game configurations, and publish titles to the public catalog.
+            Guest players do not have administrative permissions. Only verified administrators can manage games, review submissions, and moderate active sessions.
           </p>
           <div className="flex gap-3 justify-center mt-4">
             <Link to="/" className="btn primary">
               Back to Game Catalog
             </Link>
             <button className="btn ghost" onClick={openAuthModal}>
-              Switch Account
+              Sign In as Admin
             </button>
           </div>
         </div>

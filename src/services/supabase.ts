@@ -6,6 +6,8 @@ import { DeveloperProfile, IndieSubmission, IndieSubmissionStatus } from '../typ
 import { PromotionCampaign, AdPlacement } from '../types/ads';
 import { GameSocialMetrics } from '../types/voting';
 import { localService, normalizeGameId } from './localService';
+import { getActiveGuestMeta, getSessionTempScores, submitGuestScoreToSession } from '../lib/guestSession';
+import { realtime } from '../lib/realtime';
 
 export const supabaseConfigured = isSupabaseConfigured;
 
@@ -79,41 +81,6 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
           displayName: profile?.display_name || profile?.username || email.split('@')[0],
           avatarUrl: profile?.avatar_url,
           role: (profile?.role as UserRole) || (data.user.user_metadata?.role as UserRole) || 'player',
-        };
-      },
-
-      async signUpWithEmail(
-        email: string,
-        password: string,
-        username: string,
-        _role: UserRole = 'player'
-      ): Promise<UserProfile> {
-        if (!supabase) throw new Error('Supabase not configured');
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              username,
-              display_name: username,
-              role: 'player',
-            },
-          },
-        });
-        if (error) throw error;
-        if (!data.user) throw new Error('Sign up failed');
-
-        // Ensure user explicitly signs in after creating their account
-        if (data.session) {
-          await supabase.auth.signOut();
-        }
-
-        return {
-          id: data.user.id,
-          email: data.user.email,
-          username,
-          displayName: username,
-          role: 'player',
         };
       },
 
@@ -242,129 +209,79 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
       },
 
       async getBests(): Promise<Record<string, number>> {
-        const localBests = await localService.getBests();
-        if (!supabase) return localBests;
-
-        try {
-          const { data: userData } = await supabase.auth.getUser();
-          if (!userData?.user) return localBests;
-
-          const { data, error } = await supabase
-            .from('scores')
-            .select('game_id, score')
-            .eq('user_id', userData.user.id)
-            .order('score', { ascending: false });
-
-          if (error || !data) return localBests;
-
-          const bests: Record<string, number> = { ...localBests };
-          for (const row of data) {
-            const nk = normalizeGameId(row.game_id);
-            if (!bests[nk] || Number(row.score) > bests[nk]) {
-              bests[nk] = Number(row.score);
-            }
+        // Temporary guest session bests only (fresh on every new guest session)
+        const sessionScores = getSessionTempScores();
+        const bests: Record<string, number> = {};
+        for (const [k, entry] of Object.entries(sessionScores)) {
+          const nk = normalizeGameId(k);
+          if (entry && entry.score > 0 && (!bests[nk] || entry.score > bests[nk])) {
+            bests[nk] = entry.score;
           }
-          return bests;
-        } catch {
-          return localBests;
         }
+        return bests;
       },
 
       async saveScore(
         gameId: string,
         score: number,
-        sessionToken?: string,
+        _sessionToken?: string,
         sessionDurationSec?: number
       ): Promise<void> {
         const cleanId = normalizeGameId(gameId);
         const cleanIntScore = Math.floor(score);
         if (!Number.isFinite(cleanIntScore) || cleanIntScore <= 0) return;
 
-        // 1. Immediately record in local storage and broadcast via realtime.emitScore
-        // This guarantees instant, flicker-free personal best and leaderboard updates for offline/fallback mode
-        await localService.saveScore(cleanId, cleanIntScore, sessionToken, sessionDurationSec);
-
-        // 2. Persist to Supabase Cloud sequentially per game if user is authenticated
-        if (supabase) {
-          const prevChain = cloudScoreChains.get(cleanId) || Promise.resolve();
-          const nextChain = prevChain
-            .catch(() => {})
-            .then(async () => {
-              if (!supabase) return;
-              try {
-                const { data: user } = await supabase.auth.getUser();
-                if (!user?.user) return;
-
-                const cleanScore = Math.floor(score);
-                if (!Number.isFinite(cleanScore) || cleanScore <= 0) return;
-
-                const aliases = cleanId === 'cyber-surge' ? ['cyber-surge', 'sample', 'cybersurge'] : [cleanId];
-                const { data: existingRows } = await supabase
-                  .from('scores')
-                  .select('id, score')
-                  .eq('user_id', user.user.id)
-                  .in('game_id', aliases)
-                  .order('score', { ascending: false })
-                  .limit(1);
-
-                const highestPrev = existingRows && existingRows.length > 0 ? Number(existingRows[0].score) : 0;
-
-                if (!existingRows || existingRows.length === 0) {
-                  const { error } = await supabase.from('scores').insert({
-                    game_id: cleanId,
-                    user_id: user.user.id,
-                    score: cleanScore,
-                    session_token: sessionToken,
-                    verified: false,
-                    session_duration_sec: sessionDurationSec || 60,
-                  });
-                  if (error) {
-                    console.warn('[NOVA Supabase] Score cloud insert notice:', error.message);
-                  }
-                } else if (cleanScore > highestPrev) {
-                  const { error: updateErr } = await supabase
-                    .from('scores')
-                    .update({
-                      game_id: cleanId,
-                      score: cleanScore,
-                      session_token: sessionToken,
-                      session_duration_sec: sessionDurationSec || 60,
-                      created_at: new Date().toISOString(),
-                    })
-                    .eq('id', existingRows[0].id);
-
-                  if (updateErr) {
-                    await supabase.from('scores').insert({
-                      game_id: cleanId,
-                      user_id: user.user.id,
-                      score: cleanScore,
-                      session_token: sessionToken,
-                      verified: false,
-                      session_duration_sec: sessionDurationSec || 60,
-                    });
-                  }
-                }
-              } catch (err) {
-                console.warn('[NOVA Supabase] Score cloud sync error:', err);
-              }
-            });
-          cloudScoreChains.set(cleanId, nextChain);
-          await nextChain;
-        }
+        const prevChain = cloudScoreChains.get(cleanId) || Promise.resolve();
+        const nextChain = prevChain
+          .catch(() => {})
+          .then(async () => {
+            await submitGuestScoreToSession(cleanId, cleanIntScore, sessionDurationSec || 0);
+            const meta = getActiveGuestMeta();
+            if (meta) {
+              realtime.emitScore({
+                id: `tmp-${cleanId}-${meta.id}`,
+                gameId: cleanId,
+                userId: meta.id,
+                username: meta.publicDisplayId,
+                displayName: meta.publicDisplayId,
+                score: cleanIntScore,
+                sessionDurationSec: sessionDurationSec || 0,
+                verified: true,
+                createdAt: new Date().toISOString(),
+              });
+            }
+          });
+        cloudScoreChains.set(cleanId, nextChain);
+        await nextChain;
       },
 
       async getLeaderboard(gameId?: string, limit = 50): Promise<LeaderboardEntry[]> {
         const cleanTargetId = normalizeGameId(gameId);
-        const localEntries = localService.getLeaderboard ? await localService.getLeaderboard(cleanTargetId, limit) : [];
-        if (!supabase) return localEntries;
+
+        const buildSessionFallback = (): LeaderboardEntry[] => {
+          const rows = Object.values(getSessionTempScores())
+            .filter((s) => s.score > 0 && (!cleanTargetId || cleanTargetId === 'all' || normalizeGameId(s.gameId) === cleanTargetId))
+            .sort((a, b) => b.score - a.score);
+          return rows.slice(0, limit).map((s, idx) => ({
+            id: s.id,
+            rank: idx + 1,
+            gameId: normalizeGameId(s.gameId),
+            userId: s.guestSessionId,
+            username: s.publicDisplayId,
+            displayName: s.publicDisplayId,
+            score: s.score,
+            sessionDurationSec: s.sessionDurationSec,
+            verified: true,
+            createdAt: s.createdAt,
+          }));
+        };
+
+        if (!supabase) return buildSessionFallback();
 
         try {
-          // Query the leaderboards view (which safely joins scores with profiles)
-          // Fetch larger limit when 'all' to ensure diverse game representation across all titles
           const fetchLimit = !cleanTargetId || cleanTargetId === 'all' ? Math.max(limit * 5, 200) : limit;
-
           let query = supabase
-            .from('leaderboards')
+            .from('temporary_leaderboard')
             .select('*')
             .order('score', { ascending: false })
             .limit(fetchLimit);
@@ -376,21 +293,22 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
 
           const { data, error } = await query;
           if (error || !data) {
-            return localEntries;
+            // If temporary_leaderboard view is not migrated yet, fall back to active session scores only
+            return buildSessionFallback();
           }
 
           const dbEntries: LeaderboardEntry[] = data
             .filter((d: any) => Number(d.score) > 0)
             .map((d: any, idx: number) => ({
-              id: d.score_id || d.id || `sc-db-${idx}`,
+              id: d.score_id || d.id || `tmp-db-${idx}`,
               rank: idx + 1,
               gameId: normalizeGameId(d.game_id),
-              userId: d.user_id || '',
-              username: d.username || 'player',
-              displayName: d.display_name || d.username || 'Player',
+              userId: d.guest_session_id || '',
+              username: d.public_display_id || 'NOVA-PLAYER-ANON',
+              displayName: d.public_display_id || 'NOVA-PLAYER-ANON',
               score: Number(d.score),
               sessionDurationSec: d.session_duration_sec,
-              verified: d.verified ?? true,
+              verified: true,
               createdAt: d.created_at || new Date().toISOString(),
             }));
 
@@ -400,9 +318,8 @@ export const supabaseService: DataService | null = isSupabaseConfigured && supab
               : dbEntries;
 
           return filtered.slice(0, limit).map((e, idx) => ({ ...e, rank: idx + 1 }));
-        } catch (err) {
-          console.warn('[NOVA Supabase] getLeaderboard fallback to local:', err);
-          return localEntries;
+        } catch {
+          return buildSessionFallback();
         }
       },
 
