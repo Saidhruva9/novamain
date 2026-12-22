@@ -214,7 +214,7 @@ export default function Layout() {
             className="icon-btn quick-play-btn"
             onClick={() => {
               sound.playLaunch();
-              const fastGames = ['impossible-trophy', 'mob-rush-3d', 'gravity-still-works', 'rabbit-vs-turtle', 'night-walk-3d', 'block-blast'];
+              const fastGames = ['impossible-trophy', 'mob-rush-3d', 'gravity-still-works', 'rabbit-vs-turtle', 'ufo-abduct-3d', 'block-blast'];
               const picked = fastGames[Math.floor(Math.random() * fastGames.length)];
               nav(`/game/${picked}/play`);
             }}

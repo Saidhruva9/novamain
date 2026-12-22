@@ -212,17 +212,6 @@ export const GAMES: Game[] = [
   ),
 
   makeGame(
-    'night-walk-3d',
-    'Night Walk 3D',
-    ['Adventure', 'Calm', '3D'],
-    ['experimental', '3d'],
-    '🌲',
-    'linear-gradient(160deg,#0a0f29 0%,#1a2a5e 50%,#080c1e 100%)',
-    'Walk through an immersive 3D nighttime forest. Freeze before the glowing owl sees you.',
-    { isNew: true, gameType: '3d', engine: 'threejs', version: '2.0.0' }
-  ),
-
-  makeGame(
     'ufo-abduct-3d',
     'Close Encounters 3D',
     ['Arcade', 'Funny', '3D'],

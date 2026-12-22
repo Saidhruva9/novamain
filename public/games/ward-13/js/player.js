@@ -144,10 +144,10 @@ export class PlayerController {
                     this.turnRight = true;
                     break;
                 case 'ArrowUp':
-                    this.turnUp = true;
+                    this.moveForward = true;
                     break;
                 case 'ArrowDown':
-                    this.turnDown = true;
+                    this.moveBackward = true;
                     break;
                 case 'ShiftLeft':
                 case 'ShiftRight':
@@ -180,10 +180,10 @@ export class PlayerController {
                     this.turnRight = false;
                     break;
                 case 'ArrowUp':
-                    this.turnUp = false;
+                    this.moveForward = false;
                     break;
                 case 'ArrowDown':
-                    this.turnDown = false;
+                    this.moveBackward = false;
                     break;
                 case 'ShiftLeft':
                 case 'ShiftRight':
@@ -327,40 +327,40 @@ export class PlayerController {
             }
         }
 
-        // 2. Walkable Rooms & Corridors
-        // Zone A: Front Entrance & Reception (Z: [-4.5, 3.5])
-        if (z >= -4.5 && z <= 3.5) {
-            return x >= -6.5 && x <= 6.5;
+        // 2. Walkable Rooms & Corridors (continuous overlap — zero invisible doorway snags)
+        // Zone A: Front Entrance & Reception (Z: [-5.2, 3.6])
+        if (z >= -5.2 && z <= 3.6 && x >= -6.8 && x <= 6.8) {
+            return true;
         }
 
-        // Zone B: Central Hallway & Wards (Z: [-36.0, -4.5])
-        if (z >= -36.0 && z < -4.5) {
-            // Center corridor is always walkable
-            if (x >= -2.4 && x <= 2.4) return true;
+        // Zone B: Central Hallway & Side Wards (Z: [-36.2, -4.5])
+        if (z >= -36.2 && z <= -4.5) {
+            // Generous central corridor connecting every room
+            if (x >= -2.9 && x <= 2.9) return true;
 
-            // Ward B bay (Z: [-11.0, -5.0])
-            if (z >= -11.0 && z <= -5.0 && x >= -6.8 && x <= 6.8) return true;
+            // Ward B bay (Z: [-12.0, -4.5])
+            if (z >= -12.0 && z <= -4.5 && x >= -6.8 && x <= 6.8) return true;
 
-            // Ward C bay (Z: [-19.0, -13.0])
-            if (z >= -19.0 && z <= -13.0 && x >= -6.8 && x <= 6.8) return true;
+            // Ward C bay (Z: [-20.0, -12.0])
+            if (z >= -20.0 && z <= -12.0 && x >= -6.8 && x <= 6.8) return true;
 
-            // Records bay (Z: [-27.0, -21.0])
-            if (z >= -27.0 && z <= -21.0 && x >= -6.8 && x <= 6.8) return true;
+            // Records bay (Z: [-28.0, -20.0])
+            if (z >= -28.0 && z <= -20.0 && x >= -6.8 && x <= 6.8) return true;
 
-            // Security bay (Z: [-35.0, -29.0])
-            if (z >= -35.0 && z <= -29.0 && x >= -6.8 && x <= 6.8) return true;
+            // Security bay (Z: [-36.2, -28.0])
+            if (z >= -36.2 && z <= -28.0 && x >= -6.8 && x <= 6.8) return true;
 
             return false;
         }
 
-        // Zone C: Room 13 Observation Chamber (Z: [-46.0, -36.0])
-        if (z >= -46.0 && z < -36.0) {
-            return x >= -4.1 && x <= 4.1;
+        // Zone C: Room 13 Observation Chamber (Z: [-46.2, -35.8])
+        if (z >= -46.2 && z <= -35.8 && x >= -4.2 && x <= 4.2) {
+            return true;
         }
 
-        // Zone D: Reflected Mirror Realm (Z: [-56.2, -46.0])
-        if (z >= -56.2 && z < -46.0) {
-            return x >= -4.1 && x <= 4.1;
+        // Zone D: Reflected Mirror Realm (Z: [-56.4, -45.8])
+        if (z >= -56.4 && z <= -45.8 && x >= -4.2 && x <= 4.2) {
+            return true;
         }
 
         return false;

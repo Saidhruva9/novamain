@@ -397,14 +397,18 @@ export class Ward13Game {
         this.ui.docDate.innerText = doc.date;
         this.ui.docBody.innerHTML = doc.content.trim().replace(/\n/g, '<br>');
 
+        this.player.resetInputs();
         this.ui.docModal.classList.remove('hidden');
-        this.player.controls.unlock();
+        try { this.player.controls.unlock(); } catch (err) {}
         this.updateObjectiveUI();
     }
 
     closeDocument() {
         this.ui.docModal.classList.add('hidden');
-        this.player.controls.lock();
+        try {
+            const p = this.player.controls.lock();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (err) {}
     }
 
     interactBreaker() {
@@ -427,8 +431,15 @@ export class Ward13Game {
             this.scene.fog.color.setHex(0x061109);
             this.player.triggerFlicker(1.5);
 
-            // Unlock Room 13 door barrier
+            // Unlock Room 13 door barrier and swing mesh slightly open so passage is visibly clear
             this.player.door13Unlocked = true;
+            this.story.state.room13Unlocked = true;
+            if (this.door13Mesh) {
+                this.door13Mesh.position.x += 1.8;
+                this.door13Mesh.rotation.y = -Math.PI * 0.4;
+            }
+            const doorItem = this.interactiveItems.find(i => i.id === 'door13');
+            if (doorItem) doorItem.enabled = false;
 
             const item = this.interactiveItems.find(i => i.id === 'breaker');
             if (item) item.prompt = 'Breaker Engaged [POWER ONLINE]';
@@ -440,14 +451,18 @@ export class Ward13Game {
     }
 
     openCCTV() {
+        this.player.resetInputs();
         this.ui.cctvModal.classList.remove('hidden');
-        this.player.controls.unlock();
+        try { this.player.controls.unlock(); } catch (err) {}
         this.cctv.isOpen = true;
     }
 
     closeCCTV() {
         this.ui.cctvModal.classList.add('hidden');
-        this.player.controls.lock();
+        try {
+            const p = this.player.controls.lock();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (err) {}
         this.cctv.isOpen = false;
     }
 
