@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>ST. DYMPHNA HOSPITAL · WARD 13 / THE NIGHT SHIFT</title>
     <link rel="stylesheet" href="css/style.css">
 
@@ -62,6 +62,24 @@
 
         <!-- Notification Banner -->
         <div id="game-notification" class="hidden"></div>
+
+        <!-- Mobile / Touch On-Screen Controls (shown on touch devices & small screens) -->
+        <div id="mobile-controls" aria-label="Touch controls">
+            <div class="m-dpad">
+                <button type="button" id="m-fwd" class="m-btn m-up" aria-label="Move forward">▲</button>
+                <div class="m-dpad-mid">
+                    <button type="button" id="m-left" class="m-btn" aria-label="Move left">◀</button>
+                    <button type="button" id="m-right" class="m-btn" aria-label="Move right">▶</button>
+                </div>
+                <button type="button" id="m-back" class="m-btn m-down" aria-label="Move backward">▼</button>
+            </div>
+            <div class="m-actions">
+                <button type="button" id="m-interact" class="m-btn m-action" aria-label="Interact">E</button>
+                <button type="button" id="m-flashlight" class="m-btn m-action" aria-label="Flashlight">F</button>
+                <button type="button" id="m-journal" class="m-btn m-action" aria-label="Dossiers">J</button>
+                <button type="button" id="m-pause" class="m-btn m-action" aria-label="Pause">II</button>
+            </div>
+        </div>
     </div>
 
     <!-- Loading Screen -->

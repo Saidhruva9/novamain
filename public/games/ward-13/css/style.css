@@ -625,3 +625,79 @@ input[type=range] {
     font-size: 13px;
     color: #77aa88;
 }
+
+/* Mobile & Touch Controls + Safe Area Fixes */
+html, body, #game-container {
+    touch-action: none;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+#mobile-controls {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 15;
+}
+
+.m-dpad {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: auto;
+}
+
+.m-dpad-mid {
+    display: flex;
+    gap: 44px;
+}
+
+.m-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    pointer-events: auto;
+}
+
+.m-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    border: 1px solid rgba(180, 220, 195, 0.35);
+    background: rgba(12, 22, 18, 0.65);
+    color: #e4f3e9;
+    font-weight: 700;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(6px);
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.m-btn:active {
+    background: rgba(70, 150, 105, 0.75);
+    border-color: #a4e0ba;
+}
+
+@media (pointer: coarse), (max-width: 820px) {
+    #mobile-controls {
+        display: flex;
+    }
+    #monologue-container {
+        bottom: 165px;
+    }
+    #top-hud {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+}

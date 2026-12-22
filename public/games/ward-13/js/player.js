@@ -4,10 +4,12 @@ import { PointerLockControls } from 'three/addons/PointerLockControls.js';
 export class PlayerController {
     constructor(camera, domElement, audio) {
         this.camera = camera;
+        this.camera.rotation.order = 'YXZ'; // Prevent gimbal-lock roll/tilt when looking around
         this.domElement = domElement;
         this.audio = audio;
 
         this.controls = new PointerLockControls(camera, domElement);
+        this.lookSensitivity = 1.0;
 
         // Movement state
         this.moveForward = false;
@@ -20,10 +22,13 @@ export class PlayerController {
         this.turnDown = false;
         this.isSprinting = false;
 
-        // Drag look state (for when pointer lock is not active)
+        // Drag look state (for when pointer lock is not active or on touch screens)
         this.isMouseDown = false;
         this.prevMouseX = 0;
         this.prevMouseY = 0;
+        this.lookTouchId = null;
+        this.prevTouchX = 0;
+        this.prevTouchY = 0;
 
         this.velocity = new THREE.Vector3();
         this.direction = new THREE.Vector3();
@@ -91,8 +96,34 @@ export class PlayerController {
         this.flashlightFlickerTimer = durationSec;
     }
 
+    isModalOpen() {
+        const ids = ['pause-modal', 'start-screen', 'document-modal', 'cctv-modal', 'journal-modal', 'victory-modal'];
+        return ids.some((id) => {
+            const el = document.getElementById(id);
+            return el && !el.classList.contains('hidden');
+        });
+    }
+
+    resetInputs() {
+        this.moveForward = false;
+        this.moveBackward = false;
+        this.moveLeft = false;
+        this.moveRight = false;
+        this.turnLeft = false;
+        this.turnRight = false;
+        this.turnUp = false;
+        this.turnDown = false;
+        this.isSprinting = false;
+        this.isMouseDown = false;
+        this.velocity.set(0, 0, 0);
+    }
+
     setupEventListeners() {
         const onKeyDown = (event) => {
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab'].includes(event.code)) {
+                event.preventDefault();
+            }
+            if (this.isModalOpen()) return;
             switch (event.code) {
                 case 'KeyW':
                     this.moveForward = true;
@@ -161,14 +192,16 @@ export class PlayerController {
             }
         };
 
-        // Click on canvas to lock
+        // Click on canvas to drag-look or lock pointer (only during active play)
         this.domElement.addEventListener('mousedown', (e) => {
+            if (this.isModalOpen()) return;
             this.isMouseDown = true;
             this.prevMouseX = e.clientX;
             this.prevMouseY = e.clientY;
             if (!this.controls.isLocked) {
                 try {
-                    this.controls.lock();
+                    const p = this.controls.lock();
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
                 } catch(err) {}
             }
         });
@@ -177,19 +210,62 @@ export class PlayerController {
             this.isMouseDown = false;
         });
 
-        // Click and drag look support
+        // Click and drag look support (gimbal-free YXZ order)
         window.addEventListener('mousemove', (e) => {
-            if (!this.controls.isLocked && this.isMouseDown) {
+            if (!this.controls.isLocked && this.isMouseDown && !this.isModalOpen()) {
                 const deltaX = e.clientX - this.prevMouseX;
                 const deltaY = e.clientY - this.prevMouseY;
                 this.prevMouseX = e.clientX;
                 this.prevMouseY = e.clientY;
 
-                this.camera.rotation.y -= deltaX * 0.0035;
-                this.camera.rotation.x = Math.max(-Math.PI/2.5, Math.min(Math.PI/2.5, this.camera.rotation.x - deltaY * 0.0035));
+                const s = 0.0035 * this.lookSensitivity;
+                this.camera.rotation.order = 'YXZ';
+                this.camera.rotation.y -= deltaX * s;
+                this.camera.rotation.x = Math.max(-Math.PI / 2.4, Math.min(Math.PI / 2.4, this.camera.rotation.x - deltaY * s));
+                this.camera.rotation.z = 0;
             }
         });
 
+        // Touch drag-to-look support for mobile / tablet
+        this.domElement.addEventListener('touchstart', (e) => {
+            if (this.isModalOpen() || this.lookTouchId !== null) return;
+            const t = e.changedTouches[0];
+            if (!t) return;
+            this.lookTouchId = t.identifier;
+            this.prevTouchX = t.clientX;
+            this.prevTouchY = t.clientY;
+        }, { passive: true });
+
+        this.domElement.addEventListener('touchmove', (e) => {
+            if (this.lookTouchId === null || this.isModalOpen()) return;
+            for (const t of e.changedTouches) {
+                if (t.identifier === this.lookTouchId) {
+                    const dx = t.clientX - this.prevTouchX;
+                    const dy = t.clientY - this.prevTouchY;
+                    this.prevTouchX = t.clientX;
+                    this.prevTouchY = t.clientY;
+                    const s = 0.0045 * this.lookSensitivity;
+                    this.camera.rotation.order = 'YXZ';
+                    this.camera.rotation.y -= dx * s;
+                    this.camera.rotation.x = Math.max(-Math.PI / 2.4, Math.min(Math.PI / 2.4, this.camera.rotation.x - dy * s));
+                    this.camera.rotation.z = 0;
+                    break;
+                }
+            }
+        }, { passive: true });
+
+        const endTouch = (e) => {
+            for (const t of e.changedTouches) {
+                if (t.identifier === this.lookTouchId) {
+                    this.lookTouchId = null;
+                    break;
+                }
+            }
+        };
+        this.domElement.addEventListener('touchend', endTouch, { passive: true });
+        this.domElement.addEventListener('touchcancel', endTouch, { passive: true });
+
+        window.addEventListener('blur', () => this.resetInputs());
         window.addEventListener('keydown', onKeyDown);
         window.addEventListener('keyup', onKeyUp);
     }
@@ -291,11 +367,20 @@ export class PlayerController {
     }
 
     update(delta) {
-        // Keyboard turn (Arrow keys)
-        if (this.turnLeft) this.camera.rotation.y += delta * 2.2;
-        if (this.turnRight) this.camera.rotation.y -= delta * 2.2;
-        if (this.turnUp) this.camera.rotation.x = Math.min(Math.PI/2.5, this.camera.rotation.x + delta * 1.5);
-        if (this.turnDown) this.camera.rotation.x = Math.max(-Math.PI/2.5, this.camera.rotation.x - delta * 1.5);
+        // Freeze movement and camera rotation while any modal/pause/start screen is open
+        if (this.isModalOpen()) {
+            this.velocity.set(0, 0, 0);
+            return;
+        }
+
+        // Keyboard turn (Arrow keys, gimbal-free YXZ order)
+        this.camera.rotation.order = 'YXZ';
+        const turnSpeed = 2.2 * this.lookSensitivity;
+        if (this.turnLeft) this.camera.rotation.y += delta * turnSpeed;
+        if (this.turnRight) this.camera.rotation.y -= delta * turnSpeed;
+        if (this.turnUp) this.camera.rotation.x = Math.min(Math.PI / 2.4, this.camera.rotation.x + delta * 1.5 * this.lookSensitivity);
+        if (this.turnDown) this.camera.rotation.x = Math.max(-Math.PI / 2.4, this.camera.rotation.x - delta * 1.5 * this.lookSensitivity);
+        this.camera.rotation.z = 0;
 
         // Flashlight battery & flicker
         if (this.flashlightOn && this.flashlightBattery > 0) {
@@ -318,7 +403,7 @@ export class PlayerController {
 
         this.direction.z = Number(this.moveForward) - Number(this.moveBackward);
         this.direction.x = Number(this.moveRight) - Number(this.moveLeft);
-        this.direction.normalize();
+        if (this.direction.lengthSq() > 0) this.direction.normalize();
 
         const currentSpeed = this.isSprinting ? this.sprintSpeed : this.walkSpeed;
 

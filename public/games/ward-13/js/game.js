@@ -654,9 +654,10 @@ export class Ward13Game {
             }
         });
 
-        // Sensitivity slider
+        // Sensitivity slider (applies to pointer lock, drag-look, touch-look, and arrow keys)
         this.ui.sensSlider.addEventListener('input', (e) => {
             const sens = parseFloat(e.target.value);
+            this.player.lookSensitivity = sens;
             this.player.controls.pointerSpeed = sens;
         });
 
@@ -673,18 +674,24 @@ export class Ward13Game {
 
         // CCTV camera buttons
         document.querySelectorAll('.cctv-cam-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                const camId = parseInt(e.target.dataset.cam);
-                this.cctv.setCamera(camId);
-                this.audio.playKeycardBeep(true);
+            btn.addEventListener('click', () => {
+                const camId = parseInt(btn.dataset.cam, 10);
+                if (!Number.isNaN(camId)) {
+                    this.cctv.setCamera(camId);
+                    this.audio.playKeycardBeep(true);
+                }
             });
         });
         document.getElementById('close-cctv-btn').addEventListener('click', () => this.closeCCTV());
 
-        // Journal (Press J or Tab)
+        // Interact (E) & Journal (J / Tab) with modal guards
         window.addEventListener('keydown', (e) => {
+            const startOpen = !this.ui.startScreen.classList.contains('hidden');
+            const victoryOpen = !this.ui.victoryModal.classList.contains('hidden');
+            if (startOpen || victoryOpen) return;
+
             if (e.code === 'KeyE') {
-                // Interact with hovered entity
+                if (this.player.isModalOpen()) return;
                 const item = this.player.hoveredObject;
                 if (item && item.onInteract) {
                     item.onInteract();
@@ -695,19 +702,63 @@ export class Ward13Game {
             }
         });
 
+        // Mobile touch controls wiring
+        const bindHold = (id, prop) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const on = (e) => { e.preventDefault(); this.player[prop] = true; };
+            const off = (e) => { e.preventDefault(); this.player[prop] = false; };
+            el.addEventListener('pointerdown', on);
+            el.addEventListener('pointerup', off);
+            el.addEventListener('pointercancel', off);
+            el.addEventListener('pointerleave', off);
+        };
+        bindHold('m-fwd', 'moveForward');
+        bindHold('m-back', 'moveBackward');
+        bindHold('m-left', 'moveLeft');
+        bindHold('m-right', 'moveRight');
+
+        const mInteract = document.getElementById('m-interact');
+        if (mInteract) {
+            mInteract.addEventListener('click', () => {
+                const item = this.player.hoveredObject;
+                if (item && item.onInteract) item.onInteract();
+            });
+        }
+        const mFlash = document.getElementById('m-flashlight');
+        if (mFlash) {
+            mFlash.addEventListener('click', () => this.player.toggleFlashlight());
+        }
+        const mJournal = document.getElementById('m-journal');
+        if (mJournal) {
+            mJournal.addEventListener('click', () => this.toggleJournal());
+        }
+        const mPause = document.getElementById('m-pause');
+        if (mPause) {
+            mPause.addEventListener('click', () => {
+                this.player.resetInputs();
+                this.ui.pauseModal.classList.remove('hidden');
+                try { this.player.controls.unlock(); } catch (err) {}
+            });
+        }
+
         document.getElementById('close-journal-btn').addEventListener('click', () => this.toggleJournal());
     }
 
     toggleJournal() {
         const isHidden = this.ui.journalModal.classList.contains('hidden');
         if (isHidden) {
+            this.player.resetInputs();
             this.renderJournal();
             this.ui.journalModal.classList.remove('hidden');
-            this.player.controls.unlock();
+            try { this.player.controls.unlock(); } catch (err) {}
             this.audio.playPaperRustle();
         } else {
             this.ui.journalModal.classList.add('hidden');
-            this.player.controls.lock();
+            try {
+                const p = this.player.controls.lock();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
+            } catch (err) {}
         }
     }
 
@@ -858,7 +909,9 @@ export class Ward13Game {
     }
 }
 
-// Instantiate game when DOM is loaded
-window.addEventListener('DOMContentLoaded', () => {
+// Instantiate game safely regardless of script load timing
+if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', () => new Ward13Game());
+} else {
     new Ward13Game();
-});
+}
